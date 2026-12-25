@@ -1,0 +1,66 @@
+services:
+  namesrv:
+    image: apache/rocketmq:5.5.0
+    container_name: rmqnamesrv
+    ports:
+      - "9876:9876"
+    environment:
+      - MAX_POSSIBLE_HEAP=536870912
+    volumes:
+      - ./docker-data/namesrv/logs:/home/rocketmq/logs
+    networks:
+      - rocketmq
+    command: sh mqnamesrv
+
+  broker:
+    image: apache/rocketmq:5.5.0
+    container_name: rmqbroker
+    ports:
+      - "10909:10909"
+      - "10911:10911"
+      - "10912:10912"
+    environment:
+      - NAMESRV_ADDR=rmqnamesrv:9876
+      - MAX_POSSIBLE_HEAP=1073741824
+    volumes:
+      - ./conf/broker.conf:/home/rocketmq/rocketmq-5.5.0/conf/broker.conf
+      - ./docker-data/broker/logs:/home/rocketmq/logs
+      - ./docker-data/broker/store:/home/rocketmq/store
+    depends_on:
+      - namesrv
+    networks:
+      - rocketmq
+    command: sh mqbroker -c /home/rocketmq/rocketmq-5.5.0/conf/broker.conf
+
+  proxy:
+    image: apache/rocketmq:5.5.0
+    container_name: rmqproxy
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    environment:
+      - NAMESRV_ADDR=rmqnamesrv:9876
+    depends_on:
+      - broker
+      - namesrv
+    restart: on-failure
+    networks:
+      - rocketmq
+    command: sh mqproxy
+
+  dashboard:
+    image: apacherocketmq/rocketmq-dashboard:2.1.0
+    container_name: rmqdashboard
+    ports:
+      - "18080:8080"
+    environment:
+      - JAVA_OPTS=-Drocketmq.namesrv.addr=rmqnamesrv:9876
+    depends_on:
+      - namesrv
+    restart: on-failure
+    networks:
+      - rocketmq
+
+networks:
+  rocketmq:
+    driver: bridge
