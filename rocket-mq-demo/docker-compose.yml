@@ -1,4 +1,15 @@
 services:
+
+  # Volume的默认是root的，broker会以普通用户的身份去读，因此需要修改一下权限。
+  broker-init:
+    image: apache/rocketmq:5.5.0
+    container_name: rmqbroker-init
+    user: "0:0"
+    volumes:
+      - rmq_broker_logs:/logs
+      - rmq_broker_store:/store
+    command: sh -c "chown -R 3000:3000 /logs /store"
+
   namesrv:
     image: apache/rocketmq:5.5.0
     container_name: rmqnamesrv
@@ -35,6 +46,8 @@ services:
     depends_on:
       namesrv:
         condition: service_healthy
+      broker-init:
+        condition: service_completed_successfully
     networks:
       - rocketmq
     command: sh mqbroker -c /home/rocketmq/rocketmq-5.5.0/conf/broker.conf
@@ -44,6 +57,30 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
+
+  # DefaultHeartBeatSyncerTopic 是 proxy 会需要用到的，但是我们的broker不准客户端自行创建Topic，需要像这样专门创建一个
+  broker-topic-init:
+    image: apache/rocketmq:5.5.0
+    container_name: rmqbroker-topic-init
+    environment:
+      - NAMESRV_ADDR=rmqnamesrv:9876
+    depends_on:
+      broker:
+        condition: service_healthy
+    networks:
+      - rocketmq
+    command: >-
+      sh -c '
+      for i in $(seq 1 30); do
+        if sh mqadmin clusterList -n rmqnamesrv:9876 2>/dev/null | grep -q "DefaultCluster"; then
+          sh mqadmin updateTopic -n rmqnamesrv:9876 -c DefaultCluster -t DefaultHeartBeatSyncerTopic;
+          exit 0;
+        fi;
+        echo "Waiting for DefaultCluster registration ($i/30)";
+        sleep 2;
+      done;
+      echo "DefaultCluster was not registered in NameServer" >&2;
+      exit 1'
 
   proxy:
     image: apache/rocketmq:5.5.0
@@ -57,6 +94,8 @@ services:
         condition: service_healthy
       broker:
         condition: service_healthy
+      broker-topic-init:
+        condition: service_completed_successfully
     restart: on-failure
     networks:
       - rocketmq
