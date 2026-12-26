@@ -86,9 +86,11 @@ services:
     image: apache/rocketmq:5.5.0
     container_name: rmqproxy
     ports:
-      - "8181:8081"
+      - "8181:8181"
     environment:
       - NAMESRV_ADDR=rmqnamesrv:9876
+    volumes:
+      - ./conf/rmq-proxy.json:/home/rocketmq/rocketmq-5.5.0/conf/rmq-proxy.json:ro
     depends_on:
       namesrv:
         condition: service_healthy
@@ -99,9 +101,9 @@ services:
     restart: on-failure
     networks:
       - rocketmq
-    command: sh mqproxy
+    command: sh mqproxy -pc /home/rocketmq/rocketmq-5.5.0/conf/rmq-proxy.json
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081'"]
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8181'"]
       interval: 10s
       timeout: 5s
       retries: 6

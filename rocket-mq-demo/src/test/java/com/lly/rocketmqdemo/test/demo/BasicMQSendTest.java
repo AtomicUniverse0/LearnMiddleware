@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
 @Slf4j
 @SpringBootTest
 public class BasicMQSendTest {
-    public static final String EndPoint = "127.0.0.1:8081";
+    public static final String EndPoint = "127.0.0.1:8181";
     public static final String testTopic = "testTopic";
 
     @Test
