@@ -7,10 +7,16 @@ services:
     environment:
       - MAX_POSSIBLE_HEAP=536870912
     volumes:
-      - ./docker-data/namesrv/logs:/home/rocketmq/logs
+      - rmq_namesrv_logs:/home/rocketmq/logs
     networks:
       - rocketmq
     command: sh mqnamesrv
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9876'"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
 
   broker:
     image: apache/rocketmq:5.5.0
@@ -23,30 +29,44 @@ services:
       - NAMESRV_ADDR=rmqnamesrv:9876
       - MAX_POSSIBLE_HEAP=1073741824
     volumes:
-      - ./conf/broker.conf:/home/rocketmq/rocketmq-5.5.0/conf/broker.conf
-      - ./docker-data/broker/logs:/home/rocketmq/logs
-      - ./docker-data/broker/store:/home/rocketmq/store
+      - ./conf/broker.conf:/home/rocketmq/rocketmq-5.5.0/conf/broker.conf:ro
+      - rmq_broker_logs:/home/rocketmq/logs
+      - rmq_broker_store:/home/rocketmq/store
     depends_on:
-      - namesrv
+      namesrv:
+        condition: service_healthy
     networks:
       - rocketmq
     command: sh mqbroker -c /home/rocketmq/rocketmq-5.5.0/conf/broker.conf
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/10911'"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
 
   proxy:
     image: apache/rocketmq:5.5.0
     container_name: rmqproxy
     ports:
-      - "8180:8080"
       - "8181:8081"
     environment:
       - NAMESRV_ADDR=rmqnamesrv:9876
     depends_on:
-      - broker
-      - namesrv
+      namesrv:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
     restart: on-failure
     networks:
       - rocketmq
     command: sh mqproxy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081'"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
 
   dashboard:
     image: apacherocketmq/rocketmq-dashboard:2.1.0
@@ -56,10 +76,22 @@ services:
     environment:
       - JAVA_OPTS=-Drocketmq.namesrv.addr=rmqnamesrv:9876
     depends_on:
-      - namesrv
+      namesrv:
+        condition: service_healthy
     restart: on-failure
     networks:
       - rocketmq
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8082 || curl -sf http://127.0.0.1:8082"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 25s
+
+volumes:
+  rmq_namesrv_logs:
+  rmq_broker_logs:
+  rmq_broker_store:
 
 networks:
   rocketmq:
