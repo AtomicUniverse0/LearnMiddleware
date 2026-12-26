@@ -52,7 +52,7 @@ services:
     image: apacherocketmq/rocketmq-dashboard:2.1.0
     container_name: rmqdashboard
     ports:
-      - "18080:8080"
+      - "8182:8082"
     environment:
       - JAVA_OPTS=-Drocketmq.namesrv.addr=rmqnamesrv:9876
     depends_on:

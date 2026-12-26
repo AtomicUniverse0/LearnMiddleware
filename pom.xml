@@ -12,6 +12,7 @@
         <module>toy-nio-server</module>
         <module>toy-netty-server</module>
         <module>toy-netty-chat-service</module>
+        <module>rocket-mq-demo</module>
     </modules>
 
     <properties>
@@ -22,10 +23,24 @@
         <slf4j.version>2.0.17</slf4j.version>
         <lombok.version>1.18.36</lombok.version>
         <gson.version>2.13.2</gson.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
+        <rocketmq-client-java.version>5.2.2</rocketmq-client-java.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-client-java</artifactId>
+                <version>${rocketmq-client-java.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.google.code.gson</groupId>
                 <artifactId>gson</artifactId>
@@ -60,16 +75,19 @@
                 <artifactId>fastjson2</artifactId>
                 <version>2.0.66</version>
             </dependency>
-            <dependency>
-                <groupId>org.junit.jupiter</groupId>
-                <artifactId>junit-jupiter-engine</artifactId>
-                <version>5.12.2</version>
-                <scope>test</scope>
-            </dependency>
         </dependencies>
     </dependencyManagement>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
